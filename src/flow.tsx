@@ -114,10 +114,9 @@ export function Auth() {
 }
 
 const shortcuts = [
-  { label: 'קביעת תור', icon: 'calendar' as const, action: 'book' as const },
-  { label: 'הלקוחות שלי', icon: 'user' as const, action: 'customers' as const },
-  { label: 'השירותים שלנו', icon: 'scissors' as const, action: 'services' as const },
-  { label: 'מבצעים והטבות', icon: 'gift' as const, action: 'promotions' as const },
+  { label: 'קביעת תור', icon: 'calendar' as const, action: 'book' as const, wide: true },
+  { label: 'השירותים שלנו', icon: 'scissors' as const, action: 'services' as const, wide: false },
+  { label: 'מבצעים והטבות', icon: 'gift' as const, action: 'promotions' as const, wide: false },
 ]
 
 export function Home() {
@@ -147,10 +146,10 @@ export function Home() {
             <button
               key={item.label}
               type="button"
-              className="shortcut"
+              className={item.wide ? 'shortcut wide' : 'shortcut'}
               onClick={() => (item.action === 'book' ? startBooking() : go(item.action))}
             >
-              <Icon name={item.icon} />
+              <Icon name={item.icon} size={item.wide ? 34 : 32} />
               <span>{item.label}<Icon name="back" size={16} className="flip" /></span>
             </button>
           ))}
