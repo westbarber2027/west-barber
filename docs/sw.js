@@ -1,4 +1,4 @@
-const CACHE = 'west-barber-shell-1'
+const CACHE = 'west-barber-shell-2'
 
 self.addEventListener('install', () => {
   self.skipWaiting()
@@ -11,6 +11,29 @@ self.addEventListener('activate', (event) => {
       .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   )
+})
+
+self.addEventListener('push', (event) => {
+  let payload = {}
+  try {
+    payload = event.data ? event.data.json() : {}
+  } catch {
+    payload = {}
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title || 'תור חדש', {
+      body: payload.body || '',
+      icon: `${self.registration.scope}icon-192.png`,
+      lang: 'he',
+      dir: 'rtl',
+      data: { url: self.registration.scope },
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil(self.clients.openWindow(event.notification.data?.url || self.registration.scope))
 })
 
 self.addEventListener('fetch', (event) => {
