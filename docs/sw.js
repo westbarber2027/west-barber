@@ -1,4 +1,4 @@
-const CACHE = 'west-barber-shell-2'
+const CACHE = 'west-barber-shell-3'
 
 self.addEventListener('install', () => {
   self.skipWaiting()
@@ -20,14 +20,23 @@ self.addEventListener('push', (event) => {
   } catch {
     payload = {}
   }
+  const note = payload.notification?.title ? payload.notification : payload
+  const title = note.title || 'תור חדש'
+  const scope = self.registration.scope
   event.waitUntil(
-    self.registration.showNotification(payload.title || 'תור חדש', {
-      body: payload.body || '',
-      icon: `${self.registration.scope}icon-192.png`,
+    self.registration.showNotification(title, {
+      body: note.body || '',
+      icon: note.icon || `${scope}logo.png`,
+      badge: `${scope}logo.png`,
       lang: 'he',
       dir: 'rtl',
-      data: { url: self.registration.scope },
-    }),
+      tag: note.tag || 'booking',
+      data: { url: note.navigate || scope, booking: note.data || null },
+    }).then(() =>
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+        for (const client of clients) client.postMessage({ type: 'booking', booking: note.data || null })
+      }),
+    ),
   )
 })
 
