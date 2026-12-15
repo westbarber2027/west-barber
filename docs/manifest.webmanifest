@@ -3,7 +3,7 @@
   "short_name": "WEST BARBER",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "portrait",
   "background_color": "#080808",
   "theme_color": "#080808",
