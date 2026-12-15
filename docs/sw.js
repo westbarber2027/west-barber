@@ -1,4 +1,4 @@
-const CACHE = 'west-barber-shell-6'
+const CACHE = 'west-barber-shell-7'
 
 self.addEventListener('install', () => {
   self.skipWaiting()
