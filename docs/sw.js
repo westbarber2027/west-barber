@@ -1,4 +1,4 @@
-const CACHE = 'west-barber-shell-11'
+const CACHE = 'west-barber-shell-12'
 
 self.addEventListener('install', () => {
   self.skipWaiting()
@@ -53,14 +53,32 @@ self.addEventListener('notificationclick', (event) => {
   )
 })
 
+const STATIC = /\.(?:png|jpe?g|webp|gif|svg|ico|woff2?|wav|mp3)$/i
+
 self.addEventListener('fetch', (event) => {
   const request = event.request
   if (request.method !== 'GET') return
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
   if (url.pathname.endsWith('/sw.js')) return
+  if (STATIC.test(url.pathname)) {
+    event.respondWith(fromCache(request))
+    return
+  }
   event.respondWith(networkFirst(request))
 })
+
+async function fromCache(request) {
+  const cache = await caches.open(CACHE)
+  const cached = await cache.match(request)
+  const refresh = fetch(request)
+    .then((fresh) => {
+      if (fresh.ok && fresh.type === 'basic') cache.put(request, fresh.clone()).catch(() => {})
+      return fresh
+    })
+    .catch(() => cached)
+  return cached || refresh
+}
 
 async function networkFirst(request) {
   const cache = await caches.open(CACHE)
