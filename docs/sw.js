@@ -1,4 +1,4 @@
-const CACHE = 'west-barber-shell-3'
+const CACHE = 'west-barber-shell-4'
 
 self.addEventListener('install', () => {
   self.skipWaiting()
@@ -42,7 +42,15 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  event.waitUntil(self.clients.openWindow(event.notification.data?.url || self.registration.scope))
+  const url = event.notification.data?.url || self.registration.scope
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) return client.focus()
+      }
+      return self.clients.openWindow(url)
+    }),
+  )
 })
 
 self.addEventListener('fetch', (event) => {
