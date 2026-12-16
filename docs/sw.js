@@ -1,4 +1,4 @@
-const CACHE = 'west-barber-shell-15'
+const CACHE = 'west-barber-shell-16'
 
 const alerts = new Map()
 let pendingAlert = null
