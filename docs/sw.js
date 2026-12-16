@@ -1,4 +1,7 @@
-const CACHE = 'west-barber-shell-14'
+const CACHE = 'west-barber-shell-15'
+
+const alerts = new Map()
+let pendingAlert = null
 
 self.addEventListener('install', () => {
   self.skipWaiting()
@@ -32,25 +35,46 @@ self.addEventListener('push', (event) => {
       dir: 'rtl',
       tag: note.tag || 'booking',
       data: { url: note.navigate || scope, booking: note.data || null },
-    }).then(() =>
-      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+    }).then(() => {
+      if (note.data?.id) alerts.set(note.data.id, note.data)
+      pendingAlert = note.data || null
+      return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
         for (const client of clients) client.postMessage({ type: 'booking', booking: note.data || null })
-      }),
-    ),
+      })
+    }),
   )
 })
 
+function alertUrl(raw) {
+  const url = new URL(raw || self.registration.scope, self.registration.scope)
+  url.searchParams.set('from', 'alert')
+  if (!url.searchParams.get('id') && pendingAlert?.id) url.searchParams.set('id', pendingAlert.id)
+  return url.href
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = event.notification.data?.url || self.registration.scope
+  const booking = event.notification.data?.booking || null
+  if (booking?.id) alerts.set(booking.id, booking)
+  pendingAlert = booking
+  const url = alertUrl(event.notification.data?.url)
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-      for (const client of clients) {
-        if ('focus' in client) return client.focus()
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {
+      const open = clients.find((client) => 'focus' in client)
+      if (open) {
+        open.postMessage({ type: 'open-alert', booking })
+        return open.focus()
       }
-      return self.clients.openWindow(url)
+      const opened = await self.clients.openWindow(url)
+      if (opened) opened.postMessage({ type: 'open-alert', booking })
     }),
   )
+})
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'pull-alert') return
+  const booking = (event.data.id && alerts.get(event.data.id)) || pendingAlert
+  event.source?.postMessage({ type: 'open-alert', booking: booking || null })
 })
 
 const STATIC = /\.(?:png|jpe?g|webp|gif|svg|ico|woff2?|wav|mp3)$/i
