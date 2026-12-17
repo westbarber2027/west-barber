@@ -1,4 +1,4 @@
-const CACHE = 'west-barber-shell-20'
+const CACHE = 'west-barber-shell-21'
 
 const alerts = new Map()
 let pendingAlert = null
@@ -33,21 +33,31 @@ self.addEventListener('push', (event) => {
   const scope = self.registration.scope
   const tag = note.tag || 'booking'
   const customer = note.data?.audience === 'customer' || note.data?.screen === 'appointments'
+  const options = {
+    body: note.body || '',
+    icon: note.icon || `${scope}logo.png`,
+    badge: `${scope}logo.png`,
+    lang: 'he',
+    dir: 'rtl',
+    tag,
+    renotify: true,
+    silent: false,
+    vibrate: [180, 80, 180],
+    data: { url: note.navigate || scope, booking: note.data || null },
+  }
   event.waitUntil((async () => {
     if (note.data?.id) alerts.set(note.data.id, note.data)
     if (!customer) pendingAlert = note.data || null
-    await self.registration.showNotification(title, {
-      body: note.body || '',
-      icon: note.icon || `${scope}logo.png`,
-      badge: `${scope}logo.png`,
-      lang: 'he',
-      dir: 'rtl',
-      tag,
-      renotify: true,
-      silent: false,
-      vibrate: [180, 80, 180],
-      data: { url: note.navigate || scope, booking: note.data || null },
-    })
+    try {
+      await self.registration.showNotification(title, options)
+    } catch {
+      await self.registration.showNotification(title, {
+        body: options.body,
+        icon: options.icon,
+        tag,
+        data: options.data,
+      })
+    }
     if (customer) return
     const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     for (const client of clients) client.postMessage({ type: 'booking', booking: note.data || null })
