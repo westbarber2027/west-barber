@@ -1,4 +1,5 @@
-const CACHE = 'west-barber-shell-24'
+const CACHE = 'west-barber-shell-25'
+const NOTICE_CACHE = 'west-barber-notice'
 
 const alerts = new Map()
 let pendingAlert = null
@@ -16,7 +17,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE && key !== NOTICE_CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   )
 })
@@ -73,22 +74,58 @@ function alertUrl(raw) {
   return url.href
 }
 
+function noticeRequest() {
+  return new Request(new URL('notice-pending.json', self.registration.scope).href)
+}
+
+async function savePendingNotice(notice) {
+  const cache = await caches.open(NOTICE_CACHE)
+  await cache.put(noticeRequest(), new Response(JSON.stringify(notice), { headers: { 'content-type': 'application/json' } }))
+}
+
+async function takePendingNotice() {
+  const cache = await caches.open(NOTICE_CACHE)
+  const cached = await cache.match(noticeRequest())
+  if (!cached) return null
+  await cache.delete(noticeRequest())
+  try {
+    return await cached.json()
+  } catch {
+    return null
+  }
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const booking = event.notification.data?.booking || null
   if (booking?.id) alerts.set(booking.id, booking)
-  pendingAlert = booking
   const url = alertUrl(event.notification.data?.url)
+  const text = String(booking?.text || event.notification.body || '').trim()
+  const notice = booking?.screen === 'notice' || url.includes('from=notice') || event.notification.title === 'הודעה מ-WEST BARBER'
+  if (notice) {
+    const message = { type: 'open-screen', screen: 'notice', id: booking?.id || '', text }
+    const target = new URL(self.registration.scope)
+    target.searchParams.set('from', 'notice')
+    if (booking?.id) target.searchParams.set('id', booking.id)
+    event.waitUntil((async () => {
+      if (text) await savePendingNotice({ id: message.id, text })
+      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      const open = clients.find((client) => 'focus' in client)
+      if (open) {
+        open.postMessage(message)
+        return open.focus()
+      }
+      const opened = await self.clients.openWindow(target.href)
+      if (opened) opened.postMessage(message)
+    })())
+    return
+  }
+  pendingAlert = booking
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {
       const open = clients.find((client) => 'focus' in client)
-      const notice = booking?.screen === 'notice' || url.includes('from=notice')
       const customer = booking?.audience === 'customer' || booking?.screen === 'appointments' || url.includes('from=appointments')
-      const message = notice
-        ? { type: 'open-screen', screen: 'notice', id: booking?.id || '', text: booking?.text || '' }
-        : customer
-          ? { type: 'open-screen', screen: 'appointments' }
-          : { type: 'open-alert', booking }
+      const message = customer ? { type: 'open-screen', screen: 'appointments' } : { type: 'open-alert', booking }
       if (open) {
         open.postMessage(message)
         return open.focus()
@@ -100,6 +137,18 @@ self.addEventListener('notificationclick', (event) => {
 })
 
 self.addEventListener('message', (event) => {
+  if (event.data?.type === 'notice-seen') {
+    event.waitUntil(caches.open(NOTICE_CACHE).then((cache) => cache.delete(noticeRequest())))
+    return
+  }
+  if (event.data?.type === 'pull-notice') {
+    event.waitUntil((async () => {
+      const notice = await takePendingNotice()
+      if (!notice?.text) return
+      event.source?.postMessage({ type: 'open-screen', screen: 'notice', id: notice.id || '', text: notice.text })
+    })())
+    return
+  }
   if (event.data?.type !== 'pull-alert') return
   const booking = (event.data.id && alerts.get(event.data.id)) || pendingAlert
   event.source?.postMessage({ type: 'open-alert', booking: booking || null })
