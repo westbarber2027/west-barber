@@ -1,4 +1,4 @@
-const CACHE = 'west-barber-shell-18'
+const CACHE = 'west-barber-shell-20'
 
 const alerts = new Map()
 let pendingAlert = null
@@ -31,27 +31,32 @@ self.addEventListener('push', (event) => {
   const note = payload.notification?.title ? payload.notification : payload
   const title = note.title || 'תור חדש'
   const scope = self.registration.scope
-  event.waitUntil(
-    self.registration.showNotification(title, {
+  const tag = note.tag || 'booking'
+  const customer = note.data?.audience === 'customer' || note.data?.screen === 'appointments'
+  event.waitUntil((async () => {
+    if (note.data?.id) alerts.set(note.data.id, note.data)
+    if (!customer) pendingAlert = note.data || null
+    await self.registration.showNotification(title, {
       body: note.body || '',
       icon: note.icon || `${scope}logo.png`,
       badge: `${scope}logo.png`,
       lang: 'he',
       dir: 'rtl',
-      tag: note.tag || 'booking',
+      tag,
+      renotify: true,
+      silent: false,
+      vibrate: [180, 80, 180],
       data: { url: note.navigate || scope, booking: note.data || null },
-    }).then(() => {
-      if (note.data?.id) alerts.set(note.data.id, note.data)
-      pendingAlert = note.data || null
-      return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-        for (const client of clients) client.postMessage({ type: 'booking', booking: note.data || null })
-      })
-    }),
-  )
+    })
+    if (customer) return
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    for (const client of clients) client.postMessage({ type: 'booking', booking: note.data || null })
+  })())
 })
 
 function alertUrl(raw) {
   const url = new URL(raw || self.registration.scope, self.registration.scope)
+  if (url.searchParams.get('from') === 'appointments') return url.href
   url.searchParams.set('from', 'alert')
   if (!url.searchParams.get('id') && pendingAlert?.id) url.searchParams.set('id', pendingAlert.id)
   return url.href
@@ -66,12 +71,14 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {
       const open = clients.find((client) => 'focus' in client)
+      const customer = booking?.audience === 'customer' || booking?.screen === 'appointments' || url.includes('from=appointments')
+      const message = customer ? { type: 'open-screen', screen: 'appointments' } : { type: 'open-alert', booking }
       if (open) {
-        open.postMessage({ type: 'open-alert', booking })
+        open.postMessage(message)
         return open.focus()
       }
       const opened = await self.clients.openWindow(url)
-      if (opened) opened.postMessage({ type: 'open-alert', booking })
+      if (opened) opened.postMessage(message)
     }),
   )
 })
