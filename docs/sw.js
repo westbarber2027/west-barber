@@ -1,4 +1,4 @@
-const CACHE = 'west-barber-shell-23'
+const CACHE = 'west-barber-shell-24'
 
 const alerts = new Map()
 let pendingAlert = null
@@ -32,7 +32,7 @@ self.addEventListener('push', (event) => {
   const title = note.title || 'תור חדש'
   const scope = self.registration.scope
   const tag = note.tag || 'booking'
-  const customer = note.data?.audience === 'customer' || note.data?.screen === 'appointments'
+  const customer = note.data?.audience === 'customer' || note.data?.screen === 'appointments' || note.data?.screen === 'notice'
   const options = {
     body: note.body || '',
     icon: note.icon || `${scope}logo.png`,
@@ -66,7 +66,8 @@ self.addEventListener('push', (event) => {
 
 function alertUrl(raw) {
   const url = new URL(raw || self.registration.scope, self.registration.scope)
-  if (url.searchParams.get('from') === 'appointments') return url.href
+  const from = url.searchParams.get('from')
+  if (from === 'appointments' || from === 'notice') return url.href
   url.searchParams.set('from', 'alert')
   if (!url.searchParams.get('id') && pendingAlert?.id) url.searchParams.set('id', pendingAlert.id)
   return url.href
@@ -81,8 +82,13 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {
       const open = clients.find((client) => 'focus' in client)
+      const notice = booking?.screen === 'notice' || url.includes('from=notice')
       const customer = booking?.audience === 'customer' || booking?.screen === 'appointments' || url.includes('from=appointments')
-      const message = customer ? { type: 'open-screen', screen: 'appointments' } : { type: 'open-alert', booking }
+      const message = notice
+        ? { type: 'open-screen', screen: 'notice', id: booking?.id || '', text: booking?.text || '' }
+        : customer
+          ? { type: 'open-screen', screen: 'appointments' }
+          : { type: 'open-alert', booking }
       if (open) {
         open.postMessage(message)
         return open.focus()
