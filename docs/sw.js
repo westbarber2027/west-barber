@@ -1,10 +1,15 @@
-const CACHE = 'west-barber-shell-17'
+const CACHE = 'west-barber-shell-18'
 
 const alerts = new Map()
 let pendingAlert = null
 
-self.addEventListener('install', () => {
-  self.skipWaiting()
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((cache) => cache.add(new Request('./', { cache: 'reload' })).catch(() => {}))
+      .then(() => self.skipWaiting()),
+  )
 })
 
 self.addEventListener('activate', (event) => {
@@ -77,7 +82,7 @@ self.addEventListener('message', (event) => {
   event.source?.postMessage({ type: 'open-alert', booking: booking || null })
 })
 
-const STATIC = /\.(?:png|jpe?g|webp|gif|svg|ico|woff2?|wav|mp3)$/i
+const STATIC = /\.(?:png|jpe?g|webp|gif|svg|ico|woff2?|wav|mp3|js|css)$/i
 
 self.addEventListener('fetch', (event) => {
   const request = event.request
@@ -85,23 +90,32 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
   if (url.pathname.endsWith('/sw.js')) return
-  if (STATIC.test(url.pathname)) {
-    event.respondWith(fromCache(request))
+  const opening = request.mode === 'navigate' || request.destination === 'document'
+  if (opening || STATIC.test(url.pathname)) {
+    event.respondWith(openFast(request))
     return
   }
   event.respondWith(networkFirst(request))
 })
 
-async function fromCache(request) {
+async function openFast(request) {
   const cache = await caches.open(CACHE)
-  const cached = await cache.match(request)
-  const refresh = fetch(request)
+  const opening = request.mode === 'navigate' || request.destination === 'document'
+  const cached = opening ? await cache.match(request, { ignoreSearch: true }) : await cache.match(request)
+  const refresh = fetch(request, { cache: 'no-store' })
     .then((fresh) => {
       if (fresh.ok && fresh.type === 'basic') cache.put(request, fresh.clone()).catch(() => {})
       return fresh
     })
     .catch(() => cached)
-  return cached || refresh
+  if (cached) return cached
+  const fresh = await refresh
+  if (fresh) return fresh
+  if (!opening) return new Response('', { status: 503 })
+  return new Response('<!doctype html><meta name="color-scheme" content="dark"><body style="margin:0;background:#080808"></body>', {
+    status: 503,
+    headers: { 'Content-Type': 'text/html; charset=utf-8' },
+  })
 }
 
 async function networkFirst(request) {
