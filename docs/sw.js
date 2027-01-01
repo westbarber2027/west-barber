@@ -1,4 +1,4 @@
-const CACHE = 'west-barber-shell-41'
+const CACHE = 'west-barber-shell-42'
 const NOTICE_CACHE = 'west-barber-notice'
 
 const alerts = new Map()
@@ -165,7 +165,11 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return
   if (url.pathname.endsWith('/sw.js')) return
   const opening = request.mode === 'navigate' || request.destination === 'document'
-  if (opening || STATIC.test(url.pathname)) {
+  if (opening) {
+    event.respondWith(networkFirst(request))
+    return
+  }
+  if (STATIC.test(url.pathname)) {
     event.respondWith(openFast(request))
     return
   }
@@ -194,12 +198,18 @@ async function openFast(request) {
 
 async function networkFirst(request) {
   const cache = await caches.open(CACHE)
+  const opening = request.mode === 'navigate' || request.destination === 'document'
   try {
     const fresh = await fetch(request, { cache: 'no-store' })
-    if (fresh.ok && fresh.type === 'basic') cache.put(request, fresh.clone()).catch(() => {})
+    if (fresh.ok && fresh.type === 'basic') {
+      cache.put(request, fresh.clone()).catch(() => {})
+      if (opening) cache.put('./', fresh.clone()).catch(() => {})
+    }
     return fresh
   } catch {
-    const cached = await cache.match(request)
+    const cached = opening
+      ? (await cache.match(request, { ignoreSearch: true })) || (await cache.match('./'))
+      : await cache.match(request)
     if (cached) return cached
     return new Response('', { status: 503 })
   }
