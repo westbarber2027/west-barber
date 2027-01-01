@@ -1,4 +1,4 @@
-const CACHE = 'west-barber-shell-36'
+const CACHE = 'west-barber-shell-37'
 const NOTICE_CACHE = 'west-barber-notice'
 
 const alerts = new Map()
