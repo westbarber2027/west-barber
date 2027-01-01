@@ -1,4 +1,4 @@
-const CACHE = 'west-barber-shell-38'
+const CACHE = 'west-barber-shell-39'
 const NOTICE_CACHE = 'west-barber-notice'
 
 const alerts = new Map()
@@ -68,7 +68,7 @@ self.addEventListener('push', (event) => {
 function alertUrl(raw) {
   const url = new URL(raw || self.registration.scope, self.registration.scope)
   const from = url.searchParams.get('from')
-  if (from === 'appointments' || from === 'notice') return url.href
+  if (from === 'appointments' || from === 'notice' || from === 'waiting') return url.href
   url.searchParams.set('from', 'alert')
   if (!url.searchParams.get('id') && pendingAlert?.id) url.searchParams.set('id', pendingAlert.id)
   return url.href
@@ -124,13 +124,15 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {
       const open = clients.find((client) => 'focus' in client)
+      const waiting = booking?.screen === 'waiting' || url.includes('from=waiting')
       const customer = booking?.audience === 'customer' || booking?.screen === 'appointments' || url.includes('from=appointments')
-      const message = customer ? { type: 'open-screen', screen: 'appointments' } : { type: 'open-alert', booking }
+      const message = waiting ? { type: 'open-screen', screen: 'waiting' } : customer ? { type: 'open-screen', screen: 'appointments' } : { type: 'open-alert', booking }
+      const target = waiting ? (() => { const next = new URL(self.registration.scope); next.searchParams.set('from', 'waiting'); return next.href })() : url
       if (open) {
         open.postMessage(message)
         return open.focus()
       }
-      const opened = await self.clients.openWindow(url)
+      const opened = await self.clients.openWindow(target)
       if (opened) opened.postMessage(message)
     }),
   )
