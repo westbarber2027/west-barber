@@ -20,11 +20,18 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="WEST BARBER" />
     <title>WEST BARBER</title>
-    <script type="module" crossorigin src="./assets/index-E6mdLByX.js"></script>
+    <script type="module" crossorigin src="./assets/index-D4cIFlc-.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-BWM2CW0P.css">
   </head>
   <body>
     <svg id="boot" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#080808" /></svg>
     <div id="root"></div>
+    <script>
+      if ('serviceWorker' in navigator && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost') {
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (registration) {
+          registration.update().catch(function () {})
+        }).catch(function () {})
+      }
+    </script>
   </body>
 </html>
