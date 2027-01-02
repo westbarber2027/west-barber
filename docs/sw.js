@@ -1,4 +1,4 @@
-const CACHE = 'west-barber-shell-43'
+const CACHE = 'west-barber-shell-44'
 const NOTICE_CACHE = 'west-barber-notice'
 
 const alerts = new Map()
@@ -164,6 +164,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
   if (url.pathname.endsWith('/sw.js')) return
+  if (request.headers.has('range') || /\.(?:mp4|webm|mov)$/i.test(url.pathname)) return
   const opening = request.mode === 'navigate' || request.destination === 'document'
   if (opening) {
     event.respondWith(networkFirst(request))
