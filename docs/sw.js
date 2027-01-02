@@ -1,4 +1,4 @@
-const CACHE = 'west-barber-shell-46'
+const CACHE = 'west-barber-shell-47'
 const NOTICE_CACHE = 'west-barber-notice'
 
 const alerts = new Map()
@@ -156,7 +156,7 @@ self.addEventListener('message', (event) => {
   event.source?.postMessage({ type: 'open-alert', booking: booking || null })
 })
 
-const STATIC = /\.(?:png|jpe?g|webp|gif|svg|ico|woff2?|wav|mp3|mp4|js|css)$/i
+const STATIC = /\.(?:png|jpe?g|webp|gif|svg|ico|woff2?|wav|mp3|mp4|js|css|frames)$/i
 
 self.addEventListener('fetch', (event) => {
   const request = event.request
